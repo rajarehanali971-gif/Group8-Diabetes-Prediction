@@ -245,17 +245,16 @@ with tab2:
     st.pyplot(fig)
     st.subheader("Confusion Matrix Values")
 
-st.dataframe(
-    pd.DataFrame(
+    st.dataframe(
+      pd.DataFrame(
         cm,
         index=["Actual Negative", "Actual Positive"],
         columns=["Predicted Negative", "Predicted Positive"]
     )
 )
-
     st.subheader("Classification Report")
 
-    st.text(
+     st.text(
         classification_report(
             y_test,
             predictions[selected],
