@@ -91,7 +91,7 @@ div.stButton > button:hover {
 }
 
 h1, h2, h3 {
-    color: #EAF2F8;
+    color: #40E0D0;
 }
 
 </style>
