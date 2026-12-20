@@ -1,507 +1,277 @@
-import streamlit as st
+"""
+Diabetes Prediction Web App
+Run after training:
+    streamlit run app.py
+
+The Decision Tree is displayed with SQUARE nodes:
+    rounded=False
+"""
+
+from pathlib import Path
+import joblib
 import pandas as pd
-import numpy as np
+import streamlit as st
 import matplotlib.pyplot as plt
 
-from ucimlrepo import fetch_ucirepo
-from sklearn.model_selection import train_test_split
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.pipeline import Pipeline
-from sklearn.impute import SimpleImputer
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score,
-    f1_score, confusion_matrix, classification_report
-)
+from sklearn.tree import plot_tree
+from sklearn.metrics import confusion_matrix, classification_report
 
-# ---------------- PAGE CONFIG ----------------
+ROOT = Path(__file__).resolve().parent
+MODEL_DIR = ROOT / "models"
+MODEL_FILE = MODEL_DIR / "diabetes_models.joblib"
+FEATURE_FILE = MODEL_DIR / "feature_columns.joblib"
+DATA_FILE = ROOT / "diabetes_data_upload.csv"
 
 st.set_page_config(
-    page_title="Group 8 | Diabetes AI",
+    page_title="Diabetes Prediction System",
     page_icon="🩺",
     layout="wide"
 )
 
-# ---------------- DARK THEME ----------------
-
+# Dark blue dashboard styling.
 st.markdown("""
 <style>
 .stApp {
-    background: linear-gradient(135deg,#070B16,#101A30,#080D19);
-    color: #F1F5F9;
+    background: linear-gradient(135deg, #071426 0%, #102b4e 55%, #071426 100%);
+    color: #f4f7fb;
 }
-[data-testid="stSidebar"] {
-    background: #0B1220;
-    border-right: 1px solid #263957;
-}
-h1,h2,h3 {
-    color: #60A5FA !important;
-}
-p,label {
-    color: #E2E8F0 !important;
-}
+h1, h2, h3 { color: #55b8ff !important; }
 div[data-testid="stMetric"] {
-    background: #14213A;
-    border: 1px solid #31517C;
+    background: #102b4e;
+    border: 1px solid #2786d8;
+    padding: 16px;
+    border-radius: 12px;
+}
+div[data-testid="stForm"] {
+    background: rgba(15, 42, 75, 0.75);
     padding: 18px;
-    border-radius: 14px;
+    border: 1px solid #2469a6;
+    border-radius: 12px;
 }
-.stButton>button {
-    background: linear-gradient(90deg,#2563EB,#DC2626);
+.stButton > button {
+    background: #0878cf;
     color: white;
-    border: none;
-    border-radius: 10px;
+    border-radius: 9px;
+    border: 1px solid #48b5ff;
     font-weight: bold;
-    padding: 10px 22px;
 }
-.stButton>button:hover {
-    border: 1px solid white;
-    color: white;
-}
-div[data-baseweb="tab-list"] {
-    gap: 8px;
-}
-div[data-baseweb="tab"] {
-    background: #17243A;
-    border-radius: 8px;
-    color: white;
-}
+.stButton > button:hover { background: #0b5da0; color: white; }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- HEADER ----------------
+FEATURES = [
+    "age", "gender", "polyuria", "polydipsia", "sudden_weight_loss",
+    "weakness", "polyphagia", "genital_thrush", "visual_blurring",
+    "itching", "irritability", "delayed_healing", "partial_paresis",
+    "muscle_stiffness", "alopecia", "obesity"
+]
 
-st.markdown("""
-# 🩺 DIABETES AI PREDICTION SYSTEM
-### GROUP 8 | Artificial Intelligence Healthcare Project
-**Smart Diabetes Risk Prediction using Machine Learning**
-""")
-
-st.caption("Developed by: Farhan |Danish | Raja Rehan")
-
-# ---------------- DATASET ----------------
-
-@st.cache_data
-def load_uci_data():
-    dataset = fetch_ucirepo(id=529)
-    X = dataset.data.features.copy()
-    y = dataset.data.targets.copy()
-
-    df = pd.concat([X, y], axis=1)
-    df.columns = [
-        str(c).strip().lower().replace(" ", "_")
-        for c in df.columns
-    ]
-
-    target_candidates = [
-        c for c in df.columns
-        if c in ["class", "target", "outcome"]
-    ]
-
-    if not target_candidates:
-        raise ValueError("Target column not found.")
-
-    target_col = target_candidates[0]
-    df = df.rename(columns={target_col: "outcome"})
-
-    df["outcome"] = df["outcome"].astype(str).str.strip().str.lower()
-    df["outcome"] = df["outcome"].replace({
-        "positive": "Positive",
-        "negative": "Negative",
-        "1": "Positive",
-        "0": "Negative"
-    })
-
-    df = df[df["outcome"].isin(["Positive", "Negative"])]
-    df["age"] = pd.to_numeric(df["age"], errors="coerce")
-    df = df.dropna(subset=["age", "outcome"])
-
-    for col in df.columns:
-        if col not in ["age", "outcome"]:
-            df[col] = df[col].astype(str).str.strip().str.title()
-
-    return df
-
-# ---------------- SIDEBAR ----------------
-
-st.sidebar.markdown("## 🩺 GROUP 8")
-st.sidebar.markdown("### Diabetes AI Dashboard")
-st.sidebar.markdown("---")
-
-uploaded_file = st.sidebar.file_uploader(
-    "Upload dataset CSV (optional)",
-    type=["csv"]
-)
+DISPLAY_NAMES = {
+    "age": "Age",
+    "gender": "Gender",
+    "polyuria": "Polyuria",
+    "polydipsia": "Polydipsia",
+    "sudden_weight_loss": "Sudden Weight Loss",
+    "weakness": "Weakness",
+    "polyphagia": "Polyphagia",
+    "genital_thrush": "Genital Thrush",
+    "visual_blurring": "Visual Blurring",
+    "itching": "Itching",
+    "irritability": "Irritability",
+    "delayed_healing": "Delayed Healing",
+    "partial_paresis": "Partial Paresis",
+    "muscle_stiffness": "Muscle Stiffness",
+    "alopecia": "Alopecia",
+    "obesity": "Obesity"
+}
 
 @st.cache_resource
-def train_models(data):
-    feature_cols = [c for c in data.columns if c != "outcome"]
-    X = data[feature_cols]
-    y = data["outcome"]
+def load_artifacts():
+    if not MODEL_FILE.exists() or not FEATURE_FILE.exists():
+        return None, None
+    return joblib.load(MODEL_FILE), joblib.load(FEATURE_FILE)
 
-    numeric_cols = X.select_dtypes(include=np.number).columns.tolist()
-    categorical_cols = [
-        c for c in feature_cols if c not in numeric_cols
-    ]
+models, loaded_features = load_artifacts()
 
-    preprocessor = ColumnTransformer([
-        ("numeric", Pipeline([
-            ("imputer", SimpleImputer(strategy="median")),
-            ("scaler", StandardScaler())
-        ]), numeric_cols),
-        ("categorical", Pipeline([
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("encoder", OneHotEncoder(handle_unknown="ignore"))
-        ]), categorical_cols)
-    ])
+st.title("🩺 Diabetes Prediction Using Machine Learning")
+st.caption("Academic project prototype | University of Sargodha")
+st.warning(
+    "Medical disclaimer: This application is for educational demonstration only. "
+    "It does not diagnose diabetes or replace laboratory tests or advice from a "
+    "qualified healthcare professional."
+)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y,
-        test_size=0.20,
-        random_state=42,
-        stratify=y
-    )
-
-    algorithms = {
-        "Decision Tree": DecisionTreeClassifier(
-            max_depth=5, random_state=42
-        ),
-        "Random Forest": RandomForestClassifier(
-            n_estimators=150, random_state=42
-        ),
-        "Logistic Regression": LogisticRegression(
-            max_iter=2000
-        )
-    }
-
-    models = {}
-    results = []
-
-    for name, algorithm in algorithms.items():
-        model = Pipeline([
-            ("preprocessor", preprocessor),
-            ("classifier", algorithm)
-        ])
-
-        model.fit(X_train, y_train)
-        predictions = model.predict(X_test)
-
-        models[name] = model
-
-        results.append({
-            "Algorithm": name,
-            "Accuracy": accuracy_score(y_test, predictions),
-            "Precision": precision_score(
-                y_test, predictions,
-                pos_label="Positive", zero_division=0
-            ),
-            "Recall": recall_score(
-                y_test, predictions,
-                pos_label="Positive", zero_division=0
-            ),
-            "F1 Score": f1_score(
-                y_test, predictions,
-                pos_label="Positive", zero_division=0
-            )
-        })
-
-    return (
-        models, pd.DataFrame(results),
-        X_test, y_test, feature_cols
-    )
-
-try:
-    if uploaded_file is not None:
-        df = pd.read_csv(uploaded_file)
-        df.columns = [
-            str(c).strip().lower().replace(" ", "_")
-            for c in df.columns
-        ]
-        if "outcome" not in df.columns:
-            if "class" in df.columns:
-                df = df.rename(columns={"class": "outcome"})
-            else:
-                st.error("CSV must contain a class or outcome column.")
-                st.stop()
-
-        df["outcome"] = df["outcome"].astype(str).str.strip().str.title()
-        df["age"] = pd.to_numeric(df["age"], errors="coerce")
-        df = df.dropna(subset=["age", "outcome"])
-
-    else:
-        df = load_uci_data()
-
-    if not {"Positive", "Negative"}.issubset(set(df["outcome"].unique())):
-        st.error("Dataset must contain both Positive and Negative classes.")
-        st.stop()
-
-    models, results, X_test, y_test, feature_cols = train_models(df)
-
-except Exception as error:
-    st.error("Dataset or model loading failed.")
-    st.warning(str(error))
-    st.info("Please check your internet connection or upload a valid CSV dataset.")
+if models is None:
+    st.error("Trained model files were not found.")
+    st.info("First place diabetes_data_upload.csv beside the Python files, then run: python train_model.py")
     st.stop()
 
-# ---------------- TABS ----------------
+# Dataset section
+st.header("📁 Dataset Information")
+if DATA_FILE.exists():
+    try:
+        data = pd.read_csv(DATA_FILE)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Total Records", f"{len(data):,}")
+        c2.metric("Input Features", "16")
+        c3.metric("Target Classes", "2")
+        with st.expander("Dataset Preview"):
+            st.dataframe(data.head(10), use_container_width=True)
+        with st.expander("Dataset Summary"):
+            st.dataframe(data.describe(include="all").transpose(), use_container_width=True)
+    except Exception as error:
+        st.warning(f"Dataset preview could not be loaded: {error}")
+else:
+    st.info("Dataset CSV is not in the project folder. Model prediction can still work.")
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "🩺 Prediction",
-    "📊 Model Comparison",
-    "📁 Dataset Information",
-    "ℹ️ About Project"
-])
-
-# ---------------- TAB 1 ----------------
-
-with tab1:
-    st.header("🩺 Patient Diabetes Risk Prediction")
-    st.write("Enter patient information below.")
-
-    selected_model = st.selectbox(
-        "Select AI Algorithm",
-        list(models.keys())
-    )
-
-    with st.form("patient_form"):
-        st.subheader("Patient Information")
-
-        user_values = {}
-
-        col1, col2 = st.columns(2)
-
-        for i, feature in enumerate(feature_cols):
-            container = col1 if i % 2 == 0 else col2
-
-            with container:
-                if feature == "age":
-                    user_values[feature] = st.number_input(
-                        "Patient Age",
-                        min_value=1,
-                        max_value=120,
-                        value=40
-                    )
-
-                elif feature == "gender":
-                    user_values[feature] = st.selectbox(
-                        "Gender",
-                        ["Male", "Female"]
-                    )
-
-                else:
-                    user_values[feature] = st.selectbox(
-                        feature.replace("_", " ").title(),
-                        ["No", "Yes"]
-                    )
-
-        submitted = st.form_submit_button(
-            "🔍 Predict Diabetes Risk",
-            use_container_width=True
-        )
-
-    if submitted:
-        patient = pd.DataFrame(
-            [user_values],
-            columns=feature_cols
-        )
-
-        prediction = models[selected_model].predict(patient)[0]
-        probabilities = models[selected_model].predict_proba(patient)[0]
-        classes = list(models[selected_model].classes_)
-        positive_probability = probabilities[classes.index("Positive")]
-
-        st.markdown("---")
-        st.subheader("Prediction Result")
-
-        c1, c2 = st.columns(2)
-
-        with c1:
-            if prediction == "Positive":
-                st.error("⚠️ Positive Prediction")
-            else:
-                st.success("✅ Negative Prediction")
-
-        with c2:
-            st.metric(
-                "Model Positive Probability",
-                f"{positive_probability * 100:.2f}%"
-            )
-
-        st.caption(
-            "This is an educational machine-learning prediction, "
-            "not a medical diagnosis. Consult a qualified healthcare professional."
-        )
-
-# ---------------- TAB 2 ----------------
-
-with tab2:
-    st.header("📊 Comparison of Three Algorithms")
-    st.write("Performance measured on the held-out test dataset.")
-
-    display_results = results.copy()
-
+# Performance comparison
+st.header("📊 Model Performance Comparison")
+comparison_file = MODEL_DIR / "model_comparison.csv"
+if comparison_file.exists():
+    comparison = pd.read_csv(comparison_file)
+    display = comparison.copy()
     for col in ["Accuracy", "Precision", "Recall", "F1 Score"]:
-        display_results[col] = (
-            display_results[col] * 100
-        ).round(2).astype(str) + "%"
+        if col in display:
+            display[col] = (display[col] * 100).map(lambda value: f"{value:.2f}%")
+    st.dataframe(display, use_container_width=True, hide_index=True)
 
-    st.dataframe(
-        display_results,
-        use_container_width=True,
-        hide_index=True
-    )
+    numeric_comparison = pd.read_csv(comparison_file).set_index("Algorithm")
+    st.bar_chart(numeric_comparison[["Accuracy", "Precision", "Recall", "F1 Score"]])
+else:
+    st.info("Run train_model.py to generate the model comparison table.")
 
-    st.subheader("📈 Performance Graph")
+# Confusion matrix section
+st.header("🔎 Confusion Matrix")
+algorithm = st.selectbox("Choose algorithm", list(models.keys()))
+if DATA_FILE.exists():
+    try:
+        # Re-create the same held-out split used by train_model.py for display.
+        from train_model import locate_columns, encode_dataset
+        from sklearn.model_selection import train_test_split
 
-    fig, ax = plt.subplots(figsize=(10, 4))
-    results.set_index("Algorithm")[
-        ["Accuracy", "Precision", "Recall", "F1 Score"]
-    ].plot(kind="bar", ax=ax)
-
-    ax.set_ylim(0, 1.05)
-    ax.set_ylabel("Score")
-    ax.set_xlabel("Algorithm")
-    ax.set_title("Machine Learning Model Performance")
-    ax.legend(loc="lower right")
-    ax.grid(axis="y", alpha=0.25)
-
-    fig.tight_layout()
-    st.pyplot(fig)
-    plt.close(fig)
-
-    st.subheader("🏆 Best Model")
-    best_model = results.loc[
-        results["F1 Score"].idxmax(), "Algorithm"
-    ]
-    st.success(f"Best model by F1 Score: {best_model}")
-
-    st.subheader("Confusion Matrix")
-
-    matrix_model = st.selectbox(
-        "Choose algorithm",
-        list(models.keys()),
-        key="matrix_model"
-    )
-
-    matrix_predictions = models[matrix_model].predict(X_test)
-
-    cm = confusion_matrix(
-        y_test,
-        matrix_predictions,
-        labels=["Negative", "Positive"]
-    )
-
-    matrix_df = pd.DataFrame(
-        cm,
-        index=["Actual Negative", "Actual Positive"],
-        columns=["Predicted Negative", "Predicted Positive"]
-    )
-
-    st.dataframe(matrix_df, use_container_width=True)
-
-    tn, fp, fn, tp = cm.ravel()
-
-    a, b, c, d = st.columns(4)
-    a.metric("True Negative", int(tn))
-    b.metric("False Positive", int(fp))
-    c.metric("False Negative", int(fn))
-    d.metric("True Positive", int(tp))
-
-    st.subheader("Classification Report")
-    st.text(
-        classification_report(
-            y_test,
-            matrix_predictions,
-            labels=["Negative", "Positive"],
-            zero_division=0
+        raw_data = pd.read_csv(DATA_FILE)
+        mapping, target_col = locate_columns(raw_data)
+        X_all, y_all = encode_dataset(raw_data, mapping, target_col)
+        _, X_test, _, y_test = train_test_split(
+            X_all, y_all, test_size=0.20, random_state=42, stratify=y_all
         )
-    )
+        y_pred = models[algorithm].predict(X_test)
+        cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
 
-# ---------------- TAB 3 ----------------
+        cm_df = pd.DataFrame(
+            cm,
+            index=["Actual Negative", "Actual Positive"],
+            columns=["Predicted Negative", "Predicted Positive"]
+        )
+        st.dataframe(cm_df, use_container_width=True)
 
-with tab3:
-    st.header("📁 Dataset Information")
+        tn, fp, fn, tp = cm.ravel()
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("True Negative", int(tn))
+        m2.metric("False Positive", int(fp))
+        m3.metric("False Negative", int(fn))
+        m4.metric("True Positive", int(tp))
 
-    a, b, c = st.columns(3)
-    a.metric("Total Records", len(df))
-    b.metric("Total Features", len(feature_cols))
-    c.metric("Target Classes", df["outcome"].nunique())
+        with st.expander("Classification Report"):
+            report = classification_report(
+                y_test, y_pred,
+                labels=[0, 1],
+                target_names=["Negative", "Positive"],
+                output_dict=True,
+                zero_division=0
+            )
+            st.dataframe(pd.DataFrame(report).transpose(), use_container_width=True)
+    except Exception as error:
+        st.warning(f"Could not create confusion matrix: {error}")
 
-    st.subheader("Dataset Preview")
-    st.dataframe(df.head(10), use_container_width=True)
-
-    st.subheader("Class Distribution")
-    distribution = df["outcome"].value_counts()
-
-    fig2, ax2 = plt.subplots(figsize=(7, 4))
-    distribution.plot(kind="bar", ax=ax2)
-    ax2.set_title("Positive vs Negative Records")
-    ax2.set_ylabel("Number of Records")
-    fig2.tight_layout()
-    st.pyplot(fig2)
-    plt.close(fig2)
-
-    st.subheader("Dataset Summary")
-    st.write(df.describe(include="all").T)
-
-    st.download_button(
-        "⬇️ Download Dataset",
-        data=df.to_csv(index=False).encode("utf-8"),
-        file_name="diabetes_dataset.csv",
-        mime="text/csv"
-    )
-
-# ---------------- TAB 4 ----------------
-
-with tab4:
-    st.header("ℹ️ About This Project")
-
-    st.markdown("""
-    ### AI Based Diabetes Risk Prediction
-
-    **Group:** 8
-
-    **Group Members:**
-    - Farhan
-    - Danish
-    - Rajarihan
-
-    ### Project Objectives
-    - Study diabetes-related patient symptoms.
-    - Apply machine learning classification algorithms.
-    - Compare model performance.
-    - Display educational diabetes risk predictions.
-
-    ### Algorithms Used
-    1. Decision Tree
-    2. Random Forest
-    3. Logistic Regression
-
-    ### Evaluation Metrics
-    - Accuracy
-    - Precision
-    - Recall
-    - F1 Score
-    - Confusion Matrix
-
-    ### Future Scope
-    - Larger clinical datasets.
-    - External validation.
-    - Improved healthcare decision support.
-    """)
-
-    st.info(
-        "This application is an academic project. "
-        "It is not a substitute for professional medical diagnosis."
-    )
-
-# ---------------- FOOTER ----------------
-
-st.markdown("---")
-st.markdown(
-    "<center>💙 GROUP 8 | AI DIABETES PREDICTION PROJECT</center>",
-    unsafe_allow_html=True
+# Decision tree visualisation with square nodes.
+st.header("🌳 Decision Tree Visualization")
+st.write(
+    "The nodes below use a square/rectangular shape. The display is limited to "
+    "the first three levels so that labels remain readable. The trained model "
+    "itself is not shortened."
 )
+tree_model = models["Decision Tree"]
+fig, ax = plt.subplots(figsize=(22, 10))
+plot_tree(
+    tree_model,
+    feature_names=FEATURES,
+    class_names=["Negative", "Positive"],
+    filled=True,
+    rounded=False,       # IMPORTANT: square/rectangular nodes
+    max_depth=3,         # display only first levels for readability
+    fontsize=8,
+    proportion=True,
+    ax=ax
+)
+ax.set_title("Decision Tree (Square Node Layout)", fontsize=16)
+st.pyplot(fig, use_container_width=True)
+plt.close(fig)
+
+# Prediction section
+st.header("🧑‍⚕️ Patient Prediction")
+st.write("Enter the patient's information and click Predict.")
+with st.form("prediction_form"):
+    col1, col2 = st.columns(2)
+    with col1:
+        age = st.number_input("Age", min_value=1, max_value=120, value=40, step=1)
+        gender = st.selectbox("Gender", ["Male", "Female"])
+        polyuria = st.selectbox("Polyuria", ["No", "Yes"])
+        polydipsia = st.selectbox("Polydipsia", ["No", "Yes"])
+        sudden_weight_loss = st.selectbox("Sudden Weight Loss", ["No", "Yes"])
+        weakness = st.selectbox("Weakness", ["No", "Yes"])
+        polyphagia = st.selectbox("Polyphagia", ["No", "Yes"])
+        genital_thrush = st.selectbox("Genital Thrush", ["No", "Yes"])
+    with col2:
+        visual_blurring = st.selectbox("Visual Blurring", ["No", "Yes"])
+        itching = st.selectbox("Itching", ["No", "Yes"])
+        irritability = st.selectbox("Irritability", ["No", "Yes"])
+        delayed_healing = st.selectbox("Delayed Healing", ["No", "Yes"])
+        partial_paresis = st.selectbox("Partial Paresis", ["No", "Yes"])
+        muscle_stiffness = st.selectbox("Muscle Stiffness", ["No", "Yes"])
+        alopecia = st.selectbox("Alopecia", ["No", "Yes"])
+        obesity = st.selectbox("Obesity", ["No", "Yes"])
+
+    selected_model = st.selectbox("Prediction Model", list(models.keys()), key="prediction_model")
+    submitted = st.form_submit_button("Predict")
+
+if submitted:
+    yes_no = lambda value: 1 if value == "Yes" else 0
+    input_values = {
+        "age": float(age),
+        "gender": 1 if gender == "Male" else 0,
+        "polyuria": yes_no(polyuria),
+        "polydipsia": yes_no(polydipsia),
+        "sudden_weight_loss": yes_no(sudden_weight_loss),
+        "weakness": yes_no(weakness),
+        "polyphagia": yes_no(polyphagia),
+        "genital_thrush": yes_no(genital_thrush),
+        "visual_blurring": yes_no(visual_blurring),
+        "itching": yes_no(itching),
+        "irritability": yes_no(irritability),
+        "delayed_healing": yes_no(delayed_healing),
+        "partial_paresis": yes_no(partial_paresis),
+        "muscle_stiffness": yes_no(muscle_stiffness),
+        "alopecia": yes_no(alopecia),
+        "obesity": yes_no(obesity)
+    }
+    patient_df = pd.DataFrame([input_values], columns=FEATURES)
+    chosen_model = models[selected_model]
+    prediction = int(chosen_model.predict(patient_df)[0])
+
+    if prediction == 1:
+        st.error("Model Output: Positive class")
+    else:
+        st.success("Model Output: Negative class")
+
+    if hasattr(chosen_model, "predict_proba"):
+        probabilities = chosen_model.predict_proba(patient_df)[0]
+        st.write(f"Model-estimated positive-class probability: {probabilities[1] * 100:.2f}%")
+
+    st.caption(
+        "This is a machine-learning output based on the training dataset. "
+        "It is not a medical diagnosis. Please consult a qualified healthcare professional."
+    )
+
+st.divider()
+st.caption("Developed as an academic machine-learning project | University of Sargodha")
