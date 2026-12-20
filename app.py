@@ -80,7 +80,7 @@ st.markdown("""
 **Smart Diabetes Risk Prediction using Machine Learning**
 """)
 
-st.caption("Developed by: Farhan | Danish | Rajarihan")
+st.caption("Developed by: Farhan |Danish | Raja Rehan")
 
 # ---------------- DATASET ----------------
 
