@@ -1,87 +1,279 @@
 
 import streamlit as st
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from ucimlrepo import fetch_ucirepo
+import numpy as np
+import matplotlib.pyplot as plt
 
-st.set_page_config(page_title="Diabetes Risk Prediction")
+from ucimlrepo import fetch_ucirepo
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.impute import SimpleImputer
+
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score,
+    f1_score, confusion_matrix, classification_report
+)
+
+st.set_page_config(
+    page_title="Group 8 Diabetes Prediction",
+    page_icon="🩺",
+    layout="wide"
+)
 
 st.title("Early Stage Diabetes Risk Prediction")
-st.write("Group 8 - Artificial Intelligence Project")
+st.subheader("Group 8 | Farhan, Danish & Raja Rehan")
+st.warning(
+    "Educational project only. This AI prediction is not a medical diagnosis."
+)
 
 @st.cache_resource
-def train_model():
-    data = fetch_ucirepo(id=529)
-    X = data.data.features.copy()
-    y = data.data.targets.iloc[:, 0].astype(str).str.strip().str.lower()
+def prepare_models():
 
-    X.columns = X.columns.str.strip().str.lower().str.replace(" ", "_")
-    X["age"] = pd.to_numeric(X["age"], errors="coerce")
+    dataset = fetch_ucirepo(id=529)
+
+    X = dataset.data.features.copy()
+    y = dataset.data.targets.iloc[:, 0].astype(str).str.strip().str.lower()
+
+    X.columns = [
+        str(c).strip().lower().replace(" ", "_")
+        for c in X.columns
+    ]
+
+    if "age" in X.columns:
+        X["age"] = pd.to_numeric(X["age"], errors="coerce")
+
     y = y.map({"positive": 1, "negative": 0})
 
-    valid = y.notna() & X["age"].notna()
-    X = X.loc[valid]
-    y = y.loc[valid]
+    valid = y.notna()
+    X = X.loc[valid].copy()
+    y = y.loc[valid].astype(int)
 
-    X = pd.get_dummies(X, drop_first=True, dtype=int)
-    model = RandomForestClassifier(
-        n_estimators=200,
-        random_state=42,
-        class_weight="balanced"
+    numeric = X.select_dtypes(include=np.number).columns.tolist()
+    categorical = [c for c in X.columns if c not in numeric]
+
+    numeric_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler())
+    ])
+
+    categorical_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore"))
+    ])
+
+    preprocessing = ColumnTransformer([
+        ("numeric", numeric_pipe, numeric),
+        ("categorical", categorical_pipe, categorical)
+    ])
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.20,
+        random_state=42, stratify=y
     )
-    model.fit(X, y)
-    return model, X.columns.tolist()
 
-model, feature_columns = train_model()
+    algorithms = {
+        "Decision Tree": DecisionTreeClassifier(
+            max_depth=5, random_state=42
+        ),
+        "Random Forest": RandomForestClassifier(
+            n_estimators=200,
+            random_state=42,
+            class_weight="balanced"
+        ),
+        "Logistic Regression": LogisticRegression(
+            max_iter=2000,
+            class_weight="balanced"
+        )
+    }
 
-st.subheader("Enter Patient Information")
+    trained = {}
+    results = []
+    predictions = {}
 
-age = st.number_input("Age", min_value=1, max_value=100, value=30)
+    for name, algorithm in algorithms.items():
 
-questions = {
-    "gender": "Gender",
-    "polyuria": "Polyuria (Excessive urination)",
-    "polydipsia": "Polydipsia (Excessive thirst)",
-    "sudden_weight_loss": "Sudden weight loss",
-    "weakness": "Weakness",
-    "polyphagia": "Excessive hunger",
-    "genital_thrush": "Genital thrush",
-    "visual_blurring": "Visual blurring",
-    "itching": "Itching",
-    "irritability": "Irritability",
-    "delayed_healing": "Delayed healing",
-    "partial_paresis": "Partial paresis",
-    "muscle_stiffness": "Muscle stiffness",
-    "alopecia": "Hair loss",
-    "obesity": "Obesity"
-}
+        model = Pipeline([
+            ("preprocessing", preprocessing),
+            ("classifier", algorithm)
+        ])
 
-answers = {}
-for column, question in questions.items():
-    if column == "gender":
-        answers[column] = st.selectbox(question, ["Male", "Female"])
-    else:
-        answers[column] = st.selectbox(question, ["No", "Yes"])
+        model.fit(X_train, y_train)
+        pred = model.predict(X_test)
 
-if st.button("Predict Diabetes Risk"):
-    input_data = {"age": age}
+        trained[name] = model
+        predictions[name] = pred
 
-    for column, answer in answers.items():
-        if column == "gender":
-            input_data[column + "_Male"] = int(answer == "Male")
+        results.append({
+            "Algorithm": name,
+            "Accuracy": accuracy_score(y_test, pred),
+            "Precision": precision_score(y_test, pred, zero_division=0),
+            "Recall": recall_score(y_test, pred, zero_division=0),
+            "F1 Score": f1_score(y_test, pred, zero_division=0)
+        })
+
+    return X, y, X_test, y_test, trained, predictions, pd.DataFrame(results)
+
+with st.spinner("Training all three Machine Learning models..."):
+    X, y, X_test, y_test, models, predictions, results = prepare_models()
+
+st.success("All three models trained successfully!")
+
+tab1, tab2, tab3 = st.tabs([
+    "Diabetes Prediction",
+    "Model Comparison",
+    "Dataset Information"
+])
+
+with tab1:
+
+    st.header("Patient Information")
+
+    inputs = {}
+
+    with st.form("patient_form"):
+
+        col1, col2 = st.columns(2)
+
+        for i, feature in enumerate(X.columns):
+
+            options = X[feature].dropna().unique().tolist()
+
+            if feature == "age":
+                with col1:
+                    inputs[feature] = st.number_input(
+                        "Age", min_value=1, max_value=100, value=35
+                    )
+
+            elif len(options) <= 10:
+                with (col1 if i % 2 == 0 else col2):
+                    inputs[feature] = st.selectbox(
+                        feature.replace("_", " ").title(),
+                        sorted(options, key=str)
+                    )
+
+            else:
+                with (col1 if i % 2 == 0 else col2):
+                    inputs[feature] = st.selectbox(
+                        feature.replace("_", " ").title(),
+                        sorted(options, key=str)
+                    )
+
+        selected_model = st.selectbox(
+            "Select Machine Learning Algorithm",
+            list(models.keys())
+        )
+
+        submitted = st.form_submit_button(
+            "Predict Diabetes Risk",
+            use_container_width=True
+        )
+
+    if submitted:
+
+        patient = pd.DataFrame([inputs], columns=X.columns)
+
+        prediction = models[selected_model].predict(patient)[0]
+
+        st.subheader("Prediction Result")
+
+        if prediction == 1:
+            st.error("Positive Class Predicted")
+            st.write(
+                "The model predicts the Positive class. "
+                "Please consult a healthcare professional for proper testing."
+            )
         else:
-            input_data[column + "_Yes"] = int(answer == "Yes")
+            st.success("Negative Class Predicted")
+            st.write(
+                "The model predicts the Negative class. "
+                "This does not rule out diabetes."
+            )
 
-    input_df = pd.DataFrame([input_data])
-    input_df = input_df.reindex(columns=feature_columns, fill_value=0)
+        st.info("Algorithm used: " + selected_model)
 
-    prediction = model.predict(input_df)[0]
+with tab2:
 
-    if prediction == 1:
-        st.error("Prediction: Positive")
-    else:
-        st.success("Prediction: Negative")
+    st.header("Comparison of Three Algorithms")
 
-    st.warning(
-        "Educational project only. This result is not a medical diagnosis."
+    st.dataframe(
+        results.style.format({
+            "Accuracy": "{:.3f}",
+            "Precision": "{:.3f}",
+            "Recall": "{:.3f}",
+            "F1 Score": "{:.3f}"
+        }),
+        use_container_width=True
+    )
+
+    st.subheader("Performance Graph")
+    st.bar_chart(
+        results.set_index("Algorithm")
+    )
+
+    selected = st.selectbox(
+        "Select model for Confusion Matrix",
+        list(models.keys())
+    )
+
+    cm = confusion_matrix(
+        y_test, predictions[selected], labels=[0, 1]
+    )
+
+    fig, ax = plt.subplots(figsize=(5, 4))
+    ax.imshow(cm)
+
+    ax.set_xticks([0, 1])
+    ax.set_yticks([0, 1])
+    ax.set_xticklabels(["Negative", "Positive"])
+    ax.set_yticklabels(["Negative", "Positive"])
+
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual")
+    ax.set_title(selected + " Confusion Matrix")
+
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, str(cm[i, j]),
+                    ha="center", va="center")
+
+    st.pyplot(fig)
+
+    st.subheader("Classification Report")
+
+    st.text(
+        classification_report(
+            y_test,
+            predictions[selected],
+            target_names=["Negative", "Positive"],
+            zero_division=0
+        )
+    )
+
+with tab3:
+
+    st.header("Dataset Information")
+
+    st.write("Dataset: UCI Early Stage Diabetes Risk Prediction")
+
+    st.metric("Total Records", len(X))
+    st.metric("Input Features", X.shape[1])
+
+    st.subheader("First Five Records")
+    st.dataframe(X.head())
+
+    st.subheader("Class Distribution")
+    st.bar_chart(
+        y.value_counts().rename(
+            index={0: "Negative", 1: "Positive"}
+        )
+    )
+
+    st.markdown(
+        "[UCI Dataset Source](https://archive.ics.uci.edu/dataset/529/early)"
     )
