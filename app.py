@@ -6,6 +6,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from ucimlrepo import fetch_ucirepo
 
+
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
@@ -17,32 +18,103 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+
 # ==========================================
-# PROFESSIONAL CSS THEME
+# PROFESSIONAL DARK + TURQUOISE THEME
 # ==========================================
 
 st.markdown("""
 <style>
+
+/* Main Background */
 
 .stApp {
     background-color: #0B1724;
     color: #EAF2F8;
 }
 
+/* Sidebar */
+
 [data-testid="stSidebar"] {
     background-color: #14283A;
 }
 
+/* Main Title */
+
 .main-title {
     font-size: 34px;
     font-weight: 800;
-    color: #42D6C3;
+    color: #40E0D0;
 }
 
 .subtitle {
     color: #A9BBC9;
     font-size: 15px;
 }
+
+/* All Input Labels - Turquoise */
+
+.stApp label,
+.stApp label p,
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] p {
+    color: #40E0D0 !important;
+    font-weight: 600 !important;
+}
+
+/* Input Fields */
+
+.stApp input,
+.stApp textarea,
+.stApp [data-baseweb="select"] {
+    color: #40E0D0 !important;
+}
+
+/* Dropdown Selected Text */
+
+.stApp [data-baseweb="select"] div {
+    color: #40E0D0 !important;
+}
+
+/* Dropdown Options */
+
+[data-baseweb="popover"] li {
+    color: #40E0D0 !important;
+    background-color: #14283A !important;
+}
+
+/* Dropdown Menu */
+
+[data-baseweb="popover"] {
+    background-color: #14283A !important;
+}
+
+/* Section Headings */
+
+.stApp h1,
+.stApp h2,
+.stApp h3 {
+    color: #40E0D0 !important;
+}
+
+/* Metric Cards */
+
+[data-testid="stMetric"] {
+    background-color: #14283A;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #25445B;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #40E0D0 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #40E0D0 !important;
+}
+
+/* Dashboard Cards */
 
 .metric-card {
     background: #14283A;
@@ -52,25 +124,30 @@ st.markdown("""
 }
 
 .metric-title {
-    color: #A9BBC9;
+    color: #40E0D0;
     font-size: 14px;
 }
 
 .metric-value {
-    color: #42D6C3;
+    color: #40E0D0;
     font-size: 27px;
     font-weight: bold;
 }
 
+/* Section Title */
+
 .section-title {
-    color: #42D6C3;
+    color: #40E0D0;
     font-size: 23px;
     font-weight: 700;
 }
 
-div.stButton > button {
+/* Buttons */
+
+div.stButton > button,
+div.stFormSubmitButton > button {
     background-color: #18B7A0;
-    color: white;
+    color: #FFFFFF !important;
     border: none;
     border-radius: 9px;
     padding: 12px 22px;
@@ -78,24 +155,48 @@ div.stButton > button {
     width: 100%;
 }
 
-div.stButton > button:hover {
+div.stButton > button:hover,
+div.stFormSubmitButton > button:hover {
     background-color: #119681;
-    color: white;
+    color: white !important;
+    border: 1px solid #40E0D0;
 }
 
-[data-testid="stMetric"] {
-    background-color: #14283A;
-    padding: 15px;
-    border-radius: 12px;
+/* Sidebar Text */
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label {
+    color: #40E0D0 !important;
+}
+
+/* Radio Buttons */
+
+.stRadio label {
+    color: #40E0D0 !important;
+}
+
+/* Dataframe */
+
+[data-testid="stDataFrame"] {
     border: 1px solid #25445B;
+    border-radius: 10px;
 }
 
-h1, h2, h3 {
-    color: #40E0D0;
+/* Progress Bar */
+
+.stProgress > div > div > div {
+    background-color: #40E0D0;
+}
+
+/* Divider */
+
+hr {
+    border-color: #25445B;
 }
 
 </style>
 """, unsafe_allow_html=True)
+
 
 # ==========================================
 # LOAD AND TRAIN AI MODEL
@@ -109,7 +210,6 @@ def train_model():
     X = data.data.features.copy()
     y = data.data.targets.iloc[:, 0].copy()
 
-    # Clean column names
     X.columns = (
         X.columns.astype(str)
         .str.strip()
@@ -117,7 +217,6 @@ def train_model():
         .str.replace(" ", "_")
     )
 
-    # Clean target values
     y = y.astype(str).str.strip().str.lower()
 
     y = y.map({
@@ -125,26 +224,23 @@ def train_model():
         "negative": 0
     })
 
-    # Convert age into numeric
     X["age"] = pd.to_numeric(
         X["age"], errors="coerce"
     )
 
-    # Remove invalid target records
     valid = y.notna()
 
     X = X.loc[valid].copy()
     y = y.loc[valid].astype(int)
 
-    # Fill missing age values
     X["age"] = X["age"].fillna(
         X["age"].median()
     )
 
-    # Fill missing categorical values
     for col in X.columns:
 
         if col != "age":
+
             X[col] = (
                 X[col]
                 .fillna(X[col].mode().iloc[0])
@@ -152,14 +248,12 @@ def train_model():
                 .str.strip()
             )
 
-    # Encode categorical features
     X_encoded = pd.get_dummies(
         X,
         drop_first=False,
         dtype=int
     )
 
-    # Train Random Forest model
     model = RandomForestClassifier(
         n_estimators=200,
         random_state=42,
@@ -168,12 +262,8 @@ def train_model():
 
     model.fit(X_encoded, y)
 
-    return (
-        model,
-        X_encoded.columns.tolist(),
-        X,
-        y
-    )
+    return model, X_encoded.columns.tolist(), X, y
+
 
 # ==========================================
 # MODEL INITIALIZATION
@@ -181,27 +271,25 @@ def train_model():
 
 try:
 
-    with st.spinner("Loading AI model..."):
+    with st.spinner("Loading AI Model..."):
 
         model, feature_columns, dataset, targets = train_model()
 
 except Exception as e:
 
-    st.error(
-        "Unable to load the AI model. "
-        "Please check your internet connection "
-        "and installed requirements."
-    )
+    st.error("Unable to load AI model. Check internet connection.")
 
     st.exception(e)
+
     st.stop()
+
 
 # ==========================================
 # SIDEBAR
 # ==========================================
 
 st.sidebar.markdown(
-    "<h2 style='color:#42D6C3;'>🩺 Diabetes AI</h2>",
+    "<h2 style='color:#40E0D0;'>🩺 Diabetes AI</h2>",
     unsafe_allow_html=True
 )
 
@@ -230,23 +318,27 @@ st.sidebar.caption(
     "Early Stage Diabetes Risk Prediction"
 )
 
+
 # ==========================================
 # HEADER
 # ==========================================
 
 st.markdown(
-    '<div class="main-title">Diabetes Risk Prediction System</div>',
+    '<div class="main-title">'
+    'Diabetes Risk Prediction System'
+    '</div>',
     unsafe_allow_html=True
 )
 
 st.markdown(
     '<div class="subtitle">'
-    'AI-powered early-stage diabetes risk assessment dashboard'
+    'AI-Powered Early Stage Diabetes Risk Assessment Dashboard'
     '</div>',
     unsafe_allow_html=True
 )
 
 st.markdown("---")
+
 
 # ==========================================
 # OVERVIEW PAGE
@@ -255,7 +347,9 @@ st.markdown("---")
 if page == "Overview":
 
     st.markdown(
-        '<div class="section-title">Dashboard Overview</div>',
+        '<div class="section-title">'
+        'Dashboard Overview'
+        '</div>',
         unsafe_allow_html=True
     )
 
@@ -267,25 +361,13 @@ if page == "Overview":
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric(
-        "Total Records",
-        total_records
-    )
+    col1.metric("Total Records", total_records)
 
-    col2.metric(
-        "Positive Cases",
-        positive_cases
-    )
+    col2.metric("Positive Cases", positive_cases)
 
-    col3.metric(
-        "Negative Cases",
-        negative_cases
-    )
+    col3.metric("Negative Cases", negative_cases)
 
-    col4.metric(
-        "AI Algorithm",
-        "Random Forest"
-    )
+    col4.metric("AI Algorithm", "Random Forest")
 
     st.markdown("---")
 
@@ -296,10 +378,12 @@ if page == "Overview":
         st.subheader("Dataset Distribution")
 
         distribution = pd.DataFrame({
+
             "Cases": [
                 positive_cases,
                 negative_cases
             ]
+
         }, index=["Positive", "Negative"])
 
         st.bar_chart(distribution)
@@ -308,21 +392,19 @@ if page == "Overview":
 
         st.subheader("Project Information")
 
-        st.info(
-            """
-            **Project:** Early Stage Diabetes Risk Prediction
+        st.info("""
+        **Project:** Early Stage Diabetes Risk Prediction
 
-            **Group:** Group 8
+        **Group:** Group 8
 
-            **Algorithm:** Random Forest Classifier
+        **Algorithm:** Random Forest Classifier
 
-            **Dataset:** UCI Early Stage Diabetes Risk Prediction
+        **Dataset:** UCI Early Stage Diabetes
 
-            **Framework:** Streamlit
+        **Framework:** Streamlit
 
-            **Language:** Python
-            """
-        )
+        **Language:** Python
+        """)
 
     st.markdown("---")
 
@@ -331,25 +413,30 @@ if page == "Overview":
     c1, c2, c3 = st.columns(3)
 
     with c1:
+
         st.markdown("### 🧠 AI Model")
+
         st.write(
-            "Machine learning model trained "
-            "to identify diabetes-related patterns."
+            "Machine learning model trained to "
+            "identify diabetes-related patterns."
         )
 
     with c2:
+
         st.markdown("### 👤 Patient Input")
+
         st.write(
-            "Enter patient age, gender and "
-            "health-related symptoms."
+            "Enter patient age, gender and health symptoms."
         )
 
     with c3:
+
         st.markdown("### 📊 Risk Analysis")
+
         st.write(
-            "View the predicted class and "
-            "model probability."
+            "View model prediction and probability."
         )
+
 
 # ==========================================
 # RISK PREDICTION PAGE
@@ -358,13 +445,14 @@ if page == "Overview":
 elif page == "Risk Prediction":
 
     st.markdown(
-        '<div class="section-title">Patient Risk Assessment</div>',
+        '<div class="section-title">'
+        'Patient Risk Assessment'
+        '</div>',
         unsafe_allow_html=True
     )
 
     st.write(
-        "Enter the following information to "
-        "generate an AI prediction."
+        "Enter patient information to generate an AI prediction."
     )
 
     questions = {
@@ -458,7 +546,6 @@ elif page == "Risk Prediction":
 
         input_df = pd.DataFrame([input_data])
 
-        # Match training preprocessing
         input_encoded = pd.get_dummies(
             input_df,
             drop_first=False,
@@ -472,9 +559,7 @@ elif page == "Risk Prediction":
 
         prediction = model.predict(input_encoded)[0]
 
-        probabilities = model.predict_proba(
-            input_encoded
-        )[0]
+        probabilities = model.predict_proba(input_encoded)[0]
 
         positive_index = list(model.classes_).index(1)
 
@@ -486,42 +571,36 @@ elif page == "Risk Prediction":
 
         if prediction == 1:
 
-            st.error(
-                "⚠️ Model Prediction: POSITIVE"
-            )
+            st.error("⚠️ Model Prediction: POSITIVE")
 
             st.write(
-                "The AI model identified a pattern "
-                "associated with a positive diabetes result."
+                "The AI model identified a pattern associated "
+                "with a positive diabetes result."
             )
 
         else:
 
-            st.success(
-                "✅ Model Prediction: NEGATIVE"
-            )
+            st.success("✅ Model Prediction: NEGATIVE")
 
             st.write(
-                "The AI model identified a pattern "
-                "associated with a negative diabetes result."
+                "The AI model identified a pattern associated "
+                "with a negative diabetes result."
             )
 
         st.metric(
-            "Model Probability for Positive Class",
+            "Positive Class Model Probability",
             f"{probability:.2f}%"
         )
 
-        st.progress(
-            int(round(probability))
-        )
+        st.progress(int(round(probability)))
 
         st.warning(
-            "Educational project only. This AI prediction "
-            "is not a medical diagnosis. Model probability "
-            "is not a clinically validated risk score. "
-            "Consult a qualified healthcare professional "
-            "for proper testing and diagnosis."
+            "Educational project only. This is not a medical "
+            "diagnosis. Model probability is not a clinically "
+            "validated risk score. Consult a qualified "
+            "healthcare professional for proper testing."
         )
+
 
 # ==========================================
 # DATASET ANALYTICS PAGE
@@ -530,30 +609,25 @@ elif page == "Risk Prediction":
 elif page == "Dataset Analytics":
 
     st.markdown(
-        '<div class="section-title">Dataset Analytics</div>',
+        '<div class="section-title">'
+        'Dataset Analytics'
+        '</div>',
         unsafe_allow_html=True
     )
 
     st.write(
-        "Explore the dataset used for training "
-        "the machine learning model."
+        "Explore the dataset used for training the AI model."
     )
 
     col1, col2 = st.columns(2)
 
     with col1:
 
-        st.metric(
-            "Total Dataset Records",
-            len(dataset)
-        )
+        st.metric("Total Records", len(dataset))
 
     with col2:
 
-        st.metric(
-            "Total Features",
-            len(dataset.columns)
-        )
+        st.metric("Total Features", len(dataset.columns))
 
     st.markdown("---")
 
@@ -594,6 +668,7 @@ elif page == "Dataset Analytics":
         importance.set_index("Feature")
     )
 
+
 # ==========================================
 # ABOUT PROJECT PAGE
 # ==========================================
@@ -601,47 +676,46 @@ elif page == "Dataset Analytics":
 elif page == "About Project":
 
     st.markdown(
-        '<div class="section-title">About Our Project</div>',
+        '<div class="section-title">'
+        'About Our Project'
+        '</div>',
         unsafe_allow_html=True
     )
 
-    st.write(
-        """
-        ### Early Stage Diabetes Risk Prediction
+    st.write("""
+    ### Early Stage Diabetes Risk Prediction
 
-        This project uses Artificial Intelligence and
-        Machine Learning to identify patterns associated
-        with early-stage diabetes.
+    This project uses Artificial Intelligence and
+    Machine Learning to identify patterns associated
+    with early-stage diabetes.
 
-        ### Machine Learning Algorithm
+    ### Machine Learning Algorithm
 
-        Random Forest Classifier is used to analyze
-        patient information and generate predictions.
+    Random Forest Classifier is used to analyze
+    patient information and generate predictions.
 
-        ### Technologies Used
+    ### Technologies Used
 
-        - Python
-        - Streamlit
-        - Pandas
-        - NumPy
-        - Scikit-learn
-        - UCI Machine Learning Repository
+    - Python
+    - Streamlit
+    - Pandas
+    - NumPy
+    - Scikit-learn
+    - UCI Machine Learning Repository
 
-        ### Project Group
+    ### Project Group
 
-        **Group Number:** 8
+    **Group Number:** 8
 
-        **Project Type:** Artificial Intelligence
+    **Project Type:** Artificial Intelligence
 
-        ### Disclaimer
+    ### Disclaimer
 
-        This application is developed for academic
-        and educational purposes only.
+    This application is developed for academic
+    and educational purposes only.
 
-        It must not be used as a replacement for
-        professional medical testing or diagnosis.
-        """
-    )
+    It cannot replace professional medical diagnosis.
+    """)
 
     st.markdown("---")
 
@@ -650,27 +724,30 @@ elif page == "About Project":
         "academic project - Group 8."
     )
 
+
 # ==========================================
 # FOOTER
 # ==========================================
 
 st.markdown("---")
 
-st.markdown(
-    """
-    <div style="text-align:center; color:#91A6B6; padding:10px;">
+st.markdown("""
+<div style="
+    text-align:center;
+    color:#40E0D0;
+    padding:15px;
+    font-size:14px;
+">
 
-    Diabetes AI Dashboard | Group 8
+<b>Diabetes AI Dashboard | Group 8</b>
 
-    <br>
+<br>
 
-    Artificial Intelligence Project
+Artificial Intelligence Project
 
-    <br>
+<br>
 
-    For Educational Purposes Only
+For Educational Purposes Only
 
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+</div>
+""", unsafe_allow_html=True)
