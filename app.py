@@ -20,26 +20,26 @@ st.set_page_config(
 
 
 # ==========================================
-# PROFESSIONAL DARK + TURQUOISE THEME
+# PROFESSIONAL THEME
 # ==========================================
 
 st.markdown("""
 <style>
 
-/* Main Background */
+/* MAIN BACKGROUND */
 
 .stApp {
     background-color: #0B1724;
     color: #EAF2F8;
 }
 
-/* Sidebar */
+/* SIDEBAR */
 
 [data-testid="stSidebar"] {
     background-color: #14283A;
 }
 
-/* Main Title */
+/* MAIN TITLE */
 
 .main-title {
     font-size: 34px;
@@ -52,44 +52,46 @@ st.markdown("""
     font-size: 15px;
 }
 
-/* All Input Labels - Turquoise */
+/* QUESTION LABELS - FEROZI */
 
-.stApp label,
-.stApp label p,
-.stApp [data-testid="stWidgetLabel"],
 .stApp [data-testid="stWidgetLabel"] p {
     color: #40E0D0 !important;
     font-weight: 600 !important;
 }
 
-/* Input Fields */
+/* AGE INPUT - BLACK TEXT */
 
-.stApp input,
-.stApp textarea,
-.stApp [data-baseweb="select"] {
-    color: #40E0D0 !important;
+.stApp input {
+    color: #000000 !important;
+    background-color: #FFFFFF !important;
+    -webkit-text-fill-color: #000000 !important;
 }
 
-/* Dropdown Selected Text */
+/* DROPDOWN SELECTED VALUE - BLACK */
 
-.stApp [data-baseweb="select"] div {
-    color: #40E0D0 !important;
+.stApp [data-baseweb="select"] > div {
+    background-color: #FFFFFF !important;
 }
 
-/* Dropdown Options */
-
-[data-baseweb="popover"] li {
-    color: #40E0D0 !important;
-    background-color: #14283A !important;
+.stApp [data-baseweb="select"] span,
+.stApp [data-baseweb="select"] input {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
 }
 
-/* Dropdown Menu */
+/* DROPDOWN OPTIONS - BLACK */
 
 [data-baseweb="popover"] {
-    background-color: #14283A !important;
+    background-color: #FFFFFF !important;
 }
 
-/* Section Headings */
+[data-baseweb="popover"] li,
+[data-baseweb="popover"] li span {
+    color: #000000 !important;
+    background-color: #FFFFFF !important;
+}
+
+/* SECTION HEADINGS - FEROZI */
 
 .stApp h1,
 .stApp h2,
@@ -97,7 +99,7 @@ st.markdown("""
     color: #40E0D0 !important;
 }
 
-/* Metric Cards */
+/* METRIC CARDS */
 
 [data-testid="stMetric"] {
     background-color: #14283A;
@@ -114,40 +116,12 @@ st.markdown("""
     color: #40E0D0 !important;
 }
 
-/* Dashboard Cards */
-
-.metric-card {
-    background: #14283A;
-    padding: 22px;
-    border-radius: 14px;
-    border: 1px solid #25445B;
-}
-
-.metric-title {
-    color: #40E0D0;
-    font-size: 14px;
-}
-
-.metric-value {
-    color: #40E0D0;
-    font-size: 27px;
-    font-weight: bold;
-}
-
-/* Section Title */
-
-.section-title {
-    color: #40E0D0;
-    font-size: 23px;
-    font-weight: 700;
-}
-
-/* Buttons */
+/* BUTTONS */
 
 div.stButton > button,
 div.stFormSubmitButton > button {
     background-color: #18B7A0;
-    color: #FFFFFF !important;
+    color: white !important;
     border: none;
     border-radius: 9px;
     padding: 12px 22px;
@@ -158,40 +132,31 @@ div.stFormSubmitButton > button {
 div.stButton > button:hover,
 div.stFormSubmitButton > button:hover {
     background-color: #119681;
-    color: white !important;
-    border: 1px solid #40E0D0;
 }
 
-/* Sidebar Text */
+/* SIDEBAR TEXT */
 
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] label {
     color: #40E0D0 !important;
 }
 
-/* Radio Buttons */
+/* RADIO BUTTON LABELS */
 
 .stRadio label {
     color: #40E0D0 !important;
 }
 
-/* Dataframe */
-
-[data-testid="stDataFrame"] {
-    border: 1px solid #25445B;
-    border-radius: 10px;
-}
-
-/* Progress Bar */
-
-.stProgress > div > div > div {
-    background-color: #40E0D0;
-}
-
-/* Divider */
+/* DIVIDER */
 
 hr {
     border-color: #25445B;
+}
+
+/* PROGRESS BAR */
+
+.stProgress > div > div > div {
+    background-color: #40E0D0;
 }
 
 </style>
@@ -199,7 +164,7 @@ hr {
 
 
 # ==========================================
-# LOAD AND TRAIN AI MODEL
+# LOAD AI MODEL
 # ==========================================
 
 @st.cache_resource
@@ -266,7 +231,7 @@ def train_model():
 
 
 # ==========================================
-# MODEL INITIALIZATION
+# INITIALIZE MODEL
 # ==========================================
 
 try:
@@ -278,9 +243,7 @@ try:
 except Exception as e:
 
     st.error("Unable to load AI model. Check internet connection.")
-
     st.exception(e)
-
     st.stop()
 
 
@@ -347,26 +310,19 @@ st.markdown("---")
 if page == "Overview":
 
     st.markdown(
-        '<div class="section-title">'
-        'Dashboard Overview'
-        '</div>',
+        '<div class="main-title">Dashboard Overview</div>',
         unsafe_allow_html=True
     )
 
     total_records = len(dataset)
-
     positive_cases = int((targets == 1).sum())
-
     negative_cases = int((targets == 0).sum())
 
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric("Total Records", total_records)
-
     col2.metric("Positive Cases", positive_cases)
-
     col3.metric("Negative Cases", negative_cases)
-
     col4.metric("AI Algorithm", "Random Forest")
 
     st.markdown("---")
@@ -378,12 +334,10 @@ if page == "Overview":
         st.subheader("Dataset Distribution")
 
         distribution = pd.DataFrame({
-
             "Cases": [
                 positive_cases,
                 negative_cases
             ]
-
         }, index=["Positive", "Negative"])
 
         st.bar_chart(distribution)
@@ -413,29 +367,16 @@ if page == "Overview":
     c1, c2, c3 = st.columns(3)
 
     with c1:
-
         st.markdown("### 🧠 AI Model")
-
-        st.write(
-            "Machine learning model trained to "
-            "identify diabetes-related patterns."
-        )
+        st.write("Machine learning based diabetes prediction.")
 
     with c2:
-
         st.markdown("### 👤 Patient Input")
-
-        st.write(
-            "Enter patient age, gender and health symptoms."
-        )
+        st.write("Enter age, gender and health symptoms.")
 
     with c3:
-
         st.markdown("### 📊 Risk Analysis")
-
-        st.write(
-            "View model prediction and probability."
-        )
+        st.write("View model predictions and probability.")
 
 
 # ==========================================
@@ -445,9 +386,7 @@ if page == "Overview":
 elif page == "Risk Prediction":
 
     st.markdown(
-        '<div class="section-title">'
-        'Patient Risk Assessment'
-        '</div>',
+        '<div class="main-title">Patient Risk Assessment</div>',
         unsafe_allow_html=True
     )
 
@@ -458,33 +397,19 @@ elif page == "Risk Prediction":
     questions = {
 
         "gender": "Gender",
-
         "polyuria": "Polyuria (Excessive urination)",
-
         "polydipsia": "Polydipsia (Excessive thirst)",
-
         "sudden_weight_loss": "Sudden weight loss",
-
         "weakness": "Weakness",
-
         "polyphagia": "Excessive hunger",
-
         "genital_thrush": "Genital thrush",
-
         "visual_blurring": "Visual blurring",
-
         "itching": "Itching",
-
         "irritability": "Irritability",
-
         "delayed_healing": "Delayed healing",
-
         "partial_paresis": "Partial paresis",
-
         "muscle_stiffness": "Muscle stiffness",
-
         "alopecia": "Hair loss",
-
         "obesity": "Obesity"
 
     }
@@ -541,7 +466,6 @@ elif page == "Risk Prediction":
         input_data = {"age": age}
 
         for column, answer in answers.items():
-
             input_data[column] = answer
 
         input_df = pd.DataFrame([input_data])
@@ -595,39 +519,29 @@ elif page == "Risk Prediction":
         st.progress(int(round(probability)))
 
         st.warning(
-            "Educational project only. This is not a medical "
-            "diagnosis. Model probability is not a clinically "
-            "validated risk score. Consult a qualified "
-            "healthcare professional for proper testing."
+            "Educational project only. This result is not a "
+            "medical diagnosis or clinically validated risk score. "
+            "Consult a healthcare professional for proper testing."
         )
 
 
 # ==========================================
-# DATASET ANALYTICS PAGE
+# DATASET ANALYTICS
 # ==========================================
 
 elif page == "Dataset Analytics":
 
     st.markdown(
-        '<div class="section-title">'
-        'Dataset Analytics'
-        '</div>',
+        '<div class="main-title">Dataset Analytics</div>',
         unsafe_allow_html=True
     )
 
-    st.write(
-        "Explore the dataset used for training the AI model."
-    )
+    st.write("Explore the dataset used for training the AI model.")
 
     col1, col2 = st.columns(2)
 
-    with col1:
-
-        st.metric("Total Records", len(dataset))
-
-    with col2:
-
-        st.metric("Total Features", len(dataset.columns))
+    col1.metric("Total Records", len(dataset))
+    col2.metric("Total Features", len(dataset.columns))
 
     st.markdown("---")
 
@@ -656,7 +570,6 @@ elif page == "Dataset Analytics":
     importance = pd.DataFrame({
 
         "Feature": feature_columns,
-
         "Importance": model.feature_importances_
 
     }).sort_values(
@@ -670,15 +583,13 @@ elif page == "Dataset Analytics":
 
 
 # ==========================================
-# ABOUT PROJECT PAGE
+# ABOUT PROJECT
 # ==========================================
 
 elif page == "About Project":
 
     st.markdown(
-        '<div class="section-title">'
-        'About Our Project'
-        '</div>',
+        '<div class="main-title">About Our Project</div>',
         unsafe_allow_html=True
     )
 
@@ -691,8 +602,7 @@ elif page == "About Project":
 
     ### Machine Learning Algorithm
 
-    Random Forest Classifier is used to analyze
-    patient information and generate predictions.
+    Random Forest Classifier.
 
     ### Technologies Used
 
@@ -713,15 +623,12 @@ elif page == "About Project":
 
     This application is developed for academic
     and educational purposes only.
-
-    It cannot replace professional medical diagnosis.
     """)
 
     st.markdown("---")
 
     st.success(
-        "Developed as an Artificial Intelligence "
-        "academic project - Group 8."
+        "Developed as an Artificial Intelligence academic project - Group 8."
     )
 
 
